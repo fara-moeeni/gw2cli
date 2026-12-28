@@ -2,6 +2,7 @@ package gw2api
 
 import (
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -17,8 +18,15 @@ type Client struct {
 }
 
 func NewClient(apiKey string) *Client {
-	r := resty.New().
-		SetBaseURL(BaseURL).
+	return newClient(apiKey, resty.New())
+}
+
+func NewClientWithHTTPClient(apiKey string, httpClient *http.Client) *Client {
+	return newClient(apiKey, resty.NewWithClient(httpClient))
+}
+
+func newClient(apiKey string, r *resty.Client) *Client {
+	r.SetBaseURL(BaseURL).
 		SetRetryCount(3).
 		SetRetryWaitTime(2 * time.Second).
 		SetRetryMaxWaitTime(10 * time.Second).

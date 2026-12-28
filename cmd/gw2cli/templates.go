@@ -1,37 +1,32 @@
 package main
 
 import (
-	"flag"
 	"fmt"
-	"io"
-	"os"
 	"strconv"
 	"strings"
+
+	"github.com/spf13/cobra"
 
 	"gw2cli/internal/templates"
 	"gw2cli/pkg/gw2api"
 )
 
-var templateUsages = map[string]string{
-	"equipment": "equipment list <character> [--format markdown|notion]\nequipment show <character> <tab> [--short] [--format markdown|notion]",
-	"build":     "build list <character> [--format markdown|notion]\nbuild show <character> <tab> [--format markdown|notion]",
-	"template":  "template dump <character> [--short] [--format markdown|notion]",
-}
-
-func templateCommand(kind string) command {
-	usage := func() { fmt.Println(templateUsages[kind]) }
-	return command{
-		usage: usage,
-		handle: func(a *app, args []string) error {
-			if len(args) == 0 || args[0] == "--help" || args[0] == "-h" {
-				usage()
-				return nil
+func (a *app) templateCommands(kind, short string, actions ...subcommand) *cobra.Command {
+	group := &cobra.Command{Use: kind, Short: short}
+	for _, action := range actions {
+		cmd := &cobra.Command{Use: action.use, Short: action.short}
+		cmd.Flags().String("format", "markdown", "Document format (markdown or notion)")
+		supportsShort := kind == "template" || kind == "equipment" && action.name() == "show"
+		var shortOutput bool
+		if supportsShort {
+			cmd.Flags().BoolVar(&shortOutput, "short", false, "Summarize equipment")
+		}
+		cmd.RunE = func(cmd *cobra.Command, args []string) error {
+			format, err := cmd.Flags().GetString("format")
+			if err != nil {
+				return err
 			}
-			options, err := parseTemplateOptions(kind, args)
-			if err == flag.ErrHelp {
-				usage()
-				return nil
-			}
+			options, err := parseTemplateOptions(action.name(), args, format, shortOutput)
 			if err != nil {
 				return err
 			}
@@ -45,9 +40,11 @@ func templateCommand(kind string) command {
 			if err != nil {
 				return err
 			}
-			return options.renderer.Render(os.Stdout, doc)
-		},
+			return options.renderer.Render(cmd.OutOrStdout(), doc)
+		}
+		group.AddCommand(cmd)
 	}
+	return group
 }
 
 type templateOptions struct {
@@ -58,59 +55,26 @@ type templateOptions struct {
 	renderer  templates.Renderer
 }
 
-func parseTemplateOptions(kind string, args []string) (templateOptions, error) {
-	action := args[0]
-	options := templateOptions{action: action}
-	if kind == "template" && action != "dump" || kind != "template" && action != "show" && action != "list" {
-		return options, fmt.Errorf("unknown %s subcommand %q", kind, action)
-	}
-
-	flags := flag.NewFlagSet(kind+" "+action, flag.ContinueOnError)
-	flags.SetOutput(io.Discard)
-	flags.Usage = func() {}
-	format := flags.String("format", "markdown", "document format")
-	if kind == "template" || kind == "equipment" && action == "show" {
-		flags.BoolVar(&options.short, "short", false, "summarize equipment")
-	}
-
-	// flag.FlagSet stops at the first positional argument.
-	var flagArgs, positional []string
-	for i := 1; i < len(args); i++ {
-		arg := args[i]
-		if arg == "--" {
-			positional = append(positional, args[i+1:]...)
-			break
-		}
-		if strings.HasPrefix(arg, "-") && arg != "-" {
-			flagArgs = append(flagArgs, arg)
-			if (arg == "--format" || arg == "-format") && i+1 < len(args) {
-				i++
-				flagArgs = append(flagArgs, args[i])
-			}
-		} else {
-			positional = append(positional, arg)
-		}
-	}
-	if err := flags.Parse(flagArgs); err != nil {
-		return options, err
-	}
-
-	expected := 1
+func parseTemplateOptions(action string, args []string, format string, short bool) (templateOptions, error) {
+	options := templateOptions{action: action, short: short}
+	usage := action + " <character>"
+	required := 1
 	if action == "show" {
-		expected = 2
+		usage += " <tab>"
+		required++
 	}
-	if len(positional) != expected || strings.TrimSpace(positional[0]) == "" {
-		return options, fmt.Errorf("usage: %s", templateUsages[kind])
+	if len(args) != required || strings.TrimSpace(args[0]) == "" {
+		return options, fmt.Errorf("usage: %s", usage)
 	}
-	options.character = positional[0]
+	options.character = args[0]
 	if action == "show" {
-		tab, err := strconv.Atoi(positional[1])
+		tab, err := strconv.Atoi(args[1])
 		if err != nil || tab < 1 {
-			return options, fmt.Errorf("invalid tab %q (expected a positive tab number)", positional[1])
+			return options, fmt.Errorf("invalid tab %q (expected a positive tab number)", args[1])
 		}
 		options.tab = tab
 	}
-	renderer, err := templates.NewRenderer(*format)
+	renderer, err := templates.NewRenderer(format)
 	options.renderer = renderer
 	return options, err
 }

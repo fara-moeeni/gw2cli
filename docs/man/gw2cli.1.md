@@ -12,10 +12,10 @@ gw2cli - A command-line interface for the Guild Wars 2 API.
 The tool uses a local item cache to provide fast offline searching and to resolve item names to IDs.
 
 ## GLOBAL OPTIONS
-**-verbose**
+**--verbose**
     Enable verbose output for debugging and detailed progress tracking.
 
-**-help**
+**--help**
     Show the global help message and exit.
 
 **version**
@@ -29,10 +29,10 @@ Show account summary, including fractal level, WvW rank, AP, account age, and pl
 ### search [TERM] [FLAGS]
 Search your entire account inventory (Bank, Shared Inventory, and all Characters) for items.
 
-**-type** *CATEGORY*
+**--type** *CATEGORY*
     Filter search results by a strict item type (e.g., "Weapon", "Armor").
 
-**-character** *NAME*
+**--character** *NAME*
     Filter search results to a specific character.
 
 ### list [types|characters|account]

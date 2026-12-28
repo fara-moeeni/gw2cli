@@ -156,8 +156,8 @@ Below are examples for **Linux/macOS**. For **Windows**, replace `./gw2cli` with
 **Search for an inventory item across your account:**
 ```bash
 ./gw2cli search "mystic coin"
-./gw2cli search sword -type Weapon
-./gw2cli search -character "MyWarrior"
+./gw2cli search sword --type Weapon
+./gw2cli search --character "MyWarrior"
 ```
 
 **List account information:**
