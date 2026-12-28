@@ -310,7 +310,8 @@ Put `gw2cli` on your PATH, then run the setup for your shell in the current sess
 **Bash**
 
 ```bash
-source <(gw2cli completion bash)
+gw2cli completion bash > "$HOME/.gw2cli-completion.bash"
+source "$HOME/.gw2cli-completion.bash"
 ```
 
 **Zsh**

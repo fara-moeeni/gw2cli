@@ -148,7 +148,7 @@ Generate a completion script for `bash`, `zsh`, `fish`, or `powershell`.
 
 Put `gw2cli` on PATH. Use the command for your shell in the current session or add it to your shell startup file.
 
-- Bash: `source <(gw2cli completion bash)`
+- Bash: run `gw2cli completion bash > "$HOME/.gw2cli-completion.bash"`, then `source "$HOME/.gw2cli-completion.bash"`.
 - Zsh: run `autoload -Uz compinit` and `compinit`, then `source <(gw2cli completion zsh)`.
 - Fish: `gw2cli completion fish | source`.
 - PowerShell: `gw2cli completion powershell | Out-String | Invoke-Expression`.

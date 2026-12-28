@@ -170,7 +170,7 @@ Generate a completion script for bash, zsh, fish, or powershell.
 Put gw2cli on PATH. Use the command for your shell in the current session or add it to your shell startup file.
 .TP
 Bash
-source <(gw2cli completion bash)
+Run gw2cli completion bash > "$HOME/.gw2cli-completion.bash", then source "$HOME/.gw2cli-completion.bash".
 .TP
 Zsh
 Run autoload -Uz compinit and compinit, then source <(gw2cli completion zsh).

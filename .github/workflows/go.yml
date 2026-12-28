@@ -65,7 +65,10 @@ jobs:
       - name: Load Bash completion and request a command match
         shell: bash
         run: |
-          source <(gw2cli completion bash)
+          # macOS system Bash cannot reliably source a process substitution.
+          completion_dir=$(mktemp -d)
+          gw2cli completion bash > "$completion_dir/gw2cli.bash"
+          source "$completion_dir/gw2cli.bash"
           complete -p gw2cli
           COMP_WORDS=(gw2cli bu)
           COMP_CWORD=1
