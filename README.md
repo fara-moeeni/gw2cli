@@ -299,7 +299,9 @@ Template commands require an API key with `account`, `characters`, and `builds`.
 
 All five commands accept `--format markdown` (the default, suitable for Obsidian) or `--format notion` (Markdown for Notion import). They write the document to stdout. Equipment details default to full slot tables. Add `--short` to `equipment show` or `template dump` for stat, rune, skin, and weapon summaries. The dump pairs nonempty titles after trimming spaces and ignoring case. Duplicate titles are matched in tab order.
 
-Build links require complete selection data. The build-tab response omits the weapon and skill-variant selections needed for a complete modern link, and it can omit the inactive Revenant legend's utility order. The document reports which data prevented a code from being shown.
+On Windows, use PowerShell 7.4 or newer for `>` redirection so the file keeps the CLI's UTF-8 bytes.
+
+Build links use the legacy format, which carries traits, skills, and profession data and omits the weapon and skill-override arrays. If required data such as an inactive Revenant legend's utility order is missing, the document reports which fields prevented a code from being shown.
 
 ## Project Structure
 

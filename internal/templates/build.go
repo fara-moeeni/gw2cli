@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"slices"
+	"strings"
 
 	"gw2cli/pkg/gw2api"
 )
@@ -30,33 +31,60 @@ type buildSelections struct {
 	inactiveLandSkills, inactiveAquaticSkills []int
 }
 
-func ResolveBuilds(client *gw2api.Client, tabs []gw2api.BuildTab) ([]Build, error) {
+type buildCatalogClient interface {
+	ResolveProfessions([]string) ([]gw2api.Profession, error)
+	ResolveSpecializations([]int) ([]gw2api.Specialization, error)
+	ResolveLegends([]string) ([]gw2api.Legend, error)
+	ResolvePets([]int) ([]gw2api.NamedEntity, error)
+}
+
+func ResolveBuilds(client buildCatalogClient, tabs []gw2api.BuildTab) ([]Build, error) {
 	var professions, legends []string
 	var specs, pets []int
-	for _, tab := range tabs {
-		b := tab.Build
-		if b.Profession != "" {
-			professions = append(professions, b.Profession)
+	selections := buildSelections{}
+	builds := make([]Build, len(tabs))
+	for i, tab := range tabs {
+		builds[i] = Build{
+			Tab:    tab.Tab,
+			Title:  tab.Build.Name,
+			Active: tab.Active,
 		}
-		for _, spec := range b.Specializations {
+		build := tab.Build
+		if missing := selections.missingLegendFields(build); len(missing) > 0 {
+			builds[i].Reason = "missing selections (" + strings.Join(missing, ", ") + ")"
+			continue
+		}
+		if build.Profession == "" {
+			builds[i].Reason = "missing profession"
+			continue
+		}
+		professions = append(professions, build.Profession)
+		for _, spec := range build.Specializations {
 			specs = appendID(specs, spec.ID)
 		}
-		for _, environment := range [][]string{b.Legends, b.AquaticLegends} {
-			for _, legend := range environment {
-				if legend != "" {
-					legends = append(legends, legend)
+		switch build.Profession {
+		case "Revenant":
+			for _, environment := range [][]string{build.Legends, build.AquaticLegends} {
+				for _, legend := range environment {
+					if legend != "" {
+						legends = append(legends, legend)
+					}
 				}
 			}
-		}
-		if b.Pets != nil {
-			for _, environment := range [][]int{b.Pets.Terrestrial, b.Pets.Aquatic} {
-				for _, pet := range environment {
-					pets = appendID(pets, pet)
+		case "Ranger":
+			if build.Pets != nil {
+				for _, environment := range [][]int{build.Pets.Terrestrial, build.Pets.Aquatic} {
+					for _, pet := range environment {
+						pets = appendID(pets, pet)
+					}
 				}
 			}
 		}
 	}
 
+	if len(professions) == 0 {
+		return builds, nil
+	}
 	professionData, err := client.ResolveProfessions(professions)
 	if err != nil {
 		return nil, err
@@ -73,94 +101,82 @@ func ResolveBuilds(client *gw2api.Client, tabs []gw2api.BuildTab) ([]Build, erro
 	if err != nil {
 		return nil, err
 	}
-
 	catalog := buildCatalog{
 		professions: make(map[string]gw2api.Profession, len(professionData)),
 		specs:       make(map[int]gw2api.Specialization, len(specData)),
 		legends:     make(map[string]gw2api.Legend, len(legendData)),
 		pets:        namesByID(petData),
 	}
-	for _, p := range professionData {
-		catalog.professions[p.ID] = p
+	for _, profession := range professionData {
+		catalog.professions[profession.ID] = profession
 	}
-	for _, s := range specData {
-		catalog.specs[s.ID] = s
+	for _, spec := range specData {
+		catalog.specs[spec.ID] = spec
 	}
-	for _, l := range legendData {
-		catalog.legends[l.ID] = l
+	for _, legend := range legendData {
+		catalog.legends[legend.ID] = legend
 	}
 
-	builds := make([]Build, 0, len(tabs))
-	for _, tab := range tabs {
-		b := Build{Tab: tab.Tab, Title: tab.Build.Name, Active: tab.Active}
-		// Build tabs omit the trailing selections and the inactive legend's utility order.
-		b.Code, err = catalog.encode(tab.Build, buildSelections{})
-		if err != nil {
-			b.Reason = err.Error()
+	for i, tab := range tabs {
+		if builds[i].Reason != "" {
+			continue
 		}
-		builds = append(builds, b)
+		data, err := catalog.encodeCore(tab.Build, selections)
+		if err != nil {
+			builds[i].Reason = err.Error()
+			continue
+		}
+		// The legacy 0x0D format ends before the weapon and skill-override counts.
+		builds[i].Code = formatBuildCode(data)
 	}
 	return builds, nil
 }
 
-func (c buildCatalog) encode(build gw2api.CharacterBuild, selections buildSelections) (string, error) {
-	profession, ok := c.professions[build.Profession]
-	if !ok || profession.Code < 1 || profession.Code > math.MaxUint8 {
-		return "", fmt.Errorf("profession %q has no build code mapping", build.Profession)
+func (s buildSelections) missingFields(build gw2api.CharacterBuild) []string {
+	var missing []string
+	if s.weapons == nil {
+		missing = append(missing, "terrestrial weapon types")
 	}
-	if len(build.Specializations) != 3 {
-		return "", fmt.Errorf("build does not contain three specialization slots")
+	if s.skillVariants == nil {
+		missing = append(missing, "weapon skill overrides")
 	}
+	return append(missing, s.missingLegendFields(build)...)
+}
 
-	// Land and aquatic palettes alternate for each skill slot.
-	data := []byte{0x0d, byte(profession.Code)}
-	for _, spec := range build.Specializations {
-		traits, err := c.traitPositions(build.Profession, spec)
-		if err != nil {
-			return "", err
-		}
-		data = append(data, byte(spec.ID), traits)
-	}
-	land, err := orderedSkills(build.Skills)
-	if err != nil {
-		return "", fmt.Errorf("terrestrial skills: %w", err)
-	}
-	aquatic, err := orderedSkills(build.AquaticSkills)
-	if err != nil {
-		return "", fmt.Errorf("aquatic skills: %w", err)
-	}
-	for i := range land {
-		for _, skill := range []int{land[i], aquatic[i]} {
-			palette, err := paletteID(profession, skill)
-			if err != nil {
-				return "", err
+func (s buildSelections) missingLegendFields(build gw2api.CharacterBuild) []string {
+	var missing []string
+	if build.Profession == "Revenant" {
+		for _, environment := range []struct {
+			name    string
+			legends []string
+			order   []int
+		}{
+			{"terrestrial", build.Legends, s.inactiveLandSkills},
+			{"aquatic", build.AquaticLegends, s.inactiveAquaticSkills},
+		} {
+			if len(environment.legends) != 2 {
+				missing = append(missing, environment.name+" Revenant legend slots")
+			} else if environment.legends[1] != "" && environment.order == nil {
+				missing = append(missing, "inactive "+environment.name+" Revenant legend utility order")
 			}
-			data = binary.LittleEndian.AppendUint16(data, palette)
 		}
 	}
+	return missing
+}
 
-	switch build.Profession {
-	case "Ranger":
-		extra, err := c.encodePets(build.Pets)
-		if err != nil {
-			return "", err
-		}
-		data = append(data, extra...)
-	case "Revenant":
-		extra, err := c.encodeLegends(build, profession, selections)
-		if err != nil {
-			return "", err
-		}
-		data = append(data, extra...)
-	default:
-		data = append(data, make([]byte, 16)...)
+func (c buildCatalog) encode(build gw2api.CharacterBuild, selections buildSelections) (string, error) {
+	if missing := selections.missingFields(build); len(missing) > 0 {
+		return "", fmt.Errorf("missing selections (%s)", strings.Join(missing, ", "))
 	}
-
-	if selections.weapons == nil || selections.skillVariants == nil {
-		return "", fmt.Errorf("the build tab API does not expose selected weapon and skill-variant arrays")
+	data, err := c.encodeCore(build, selections)
+	if err != nil {
+		return "", err
 	}
-	if len(selections.weapons) > math.MaxUint8 || len(selections.skillVariants) > math.MaxUint8 {
-		return "", fmt.Errorf("too many weapon or skill-variant selections")
+	if len(selections.weapons) > 8 {
+		return "", fmt.Errorf("too many terrestrial weapon types (maximum 8)")
+	}
+	if len(selections.skillVariants) > math.MaxUint8 {
+		return "", fmt.Errorf("too many weapon skill overrides")
 	}
 	data = append(data, byte(len(selections.weapons)))
 	for _, weapon := range selections.weapons {
@@ -176,8 +192,67 @@ func (c buildCatalog) encode(build gw2api.CharacterBuild, selections buildSelect
 		}
 		data = binary.LittleEndian.AppendUint32(data, uint32(variant))
 	}
+	return formatBuildCode(data), nil
+}
 
-	return "[&" + base64.StdEncoding.EncodeToString(data) + "]", nil
+func formatBuildCode(data []byte) string {
+	return "[&" + base64.StdEncoding.EncodeToString(data) + "]"
+}
+
+func (c buildCatalog) encodeCore(build gw2api.CharacterBuild, selections buildSelections) ([]byte, error) {
+	profession, ok := c.professions[build.Profession]
+	if !ok || profession.Code < 1 || profession.Code > math.MaxUint8 {
+		return nil, fmt.Errorf("profession %q has no build code mapping", build.Profession)
+	}
+	if len(build.Specializations) != 3 {
+		return nil, fmt.Errorf("build does not contain three specialization slots")
+	}
+
+	// Land and aquatic palettes alternate for each skill slot.
+	data := []byte{0x0d, byte(profession.Code)}
+	for _, spec := range build.Specializations {
+		traits, err := c.traitPositions(build.Profession, spec)
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, byte(spec.ID), traits)
+	}
+	land, err := orderedSkills(build.Skills)
+	if err != nil {
+		return nil, fmt.Errorf("terrestrial skills: %w", err)
+	}
+	aquatic, err := orderedSkills(build.AquaticSkills)
+	if err != nil {
+		return nil, fmt.Errorf("aquatic skills: %w", err)
+	}
+	for i := range land {
+		for _, skill := range []int{land[i], aquatic[i]} {
+			palette, err := paletteID(profession, skill)
+			if err != nil {
+				return nil, err
+			}
+			data = binary.LittleEndian.AppendUint16(data, palette)
+		}
+	}
+
+	switch build.Profession {
+	case "Ranger":
+		extra, err := c.encodePets(build.Pets)
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, extra...)
+	case "Revenant":
+		extra, err := c.encodeLegends(build, profession, selections)
+		if err != nil {
+			return nil, err
+		}
+		data = append(data, extra...)
+	default:
+		data = append(data, make([]byte, 16)...)
+	}
+
+	return data, nil
 }
 
 func (c buildCatalog) traitPositions(profession string, selected gw2api.SelectedSpec) (byte, error) {
@@ -252,9 +327,6 @@ func (c buildCatalog) encodePets(pets *gw2api.SelectedPets) ([]byte, error) {
 }
 
 func (c buildCatalog) encodeLegends(build gw2api.CharacterBuild, profession gw2api.Profession, selections buildSelections) ([]byte, error) {
-	if len(build.Legends) != 2 || len(build.AquaticLegends) != 2 {
-		return nil, fmt.Errorf("missing Revenant legend slots")
-	}
 	extra := make([]byte, 0, 16)
 	for _, environment := range [][]string{build.Legends, build.AquaticLegends} {
 		for _, id := range environment {
@@ -266,12 +338,15 @@ func (c buildCatalog) encodeLegends(build gw2api.CharacterBuild, profession gw2a
 		}
 	}
 	for i, skills := range [][]int{selections.inactiveLandSkills, selections.inactiveAquaticSkills} {
-		legend := extra[2*i+1]
-		if legend == 0 && skills == nil {
-			skills = []int{0, 0, 0}
+		if extra[2*i+1] == 0 {
+			if slices.ContainsFunc(skills, func(skill int) bool { return skill != 0 }) {
+				return nil, fmt.Errorf("inactive Revenant utility skills have no selected legend")
+			}
+			extra = append(extra, make([]byte, 6)...)
+			continue
 		}
 		if len(skills) != 3 {
-			return nil, fmt.Errorf("the build tab API does not expose the inactive Revenant legend's utility skill order")
+			return nil, fmt.Errorf("inactive Revenant legend utility order must contain three slots")
 		}
 		for _, skill := range skills {
 			palette, err := paletteID(profession, skill)

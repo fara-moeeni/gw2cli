@@ -134,7 +134,7 @@ Show a tab's gear, trinkets, weapons, and relic. The default is full slot tables
 List unlocked build tabs with their tab number, title, active marker, and build code or its reason for being unavailable.
 
 ### build show CHARACTER TAB [--format FORMAT]
-Show a build tab's title and build code or its reason for being unavailable. The API may omit selections needed for a complete code.
+Show a build tab's title and build code or its reason for being unavailable. Exported codes use the legacy format and omit weapon and skill-override arrays.
 
 ### template dump CHARACTER [--short] [--format FORMAT]
 Export all build and equipment tabs. The overview pairs nonempty titles after trimming spaces and ignoring case. Duplicate titles are matched in tab order. Equipment details follow the overview. Use **--short** for summarized equipment.
