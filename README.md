@@ -126,6 +126,7 @@ You need a Guild Wars 2 API Key with at least the following permissions:
 - `inventories`
 - `characters`
 - `wallet`
+- `builds` for `equipment`, `build`, and `template`
 
 Generate one at: [https://account.arena.net/applications](https://account.arena.net/applications)
 
@@ -282,6 +283,23 @@ Note: Convergences rotation is not available via the API — check [https://wiki
 Note: `achievements update-cache` must be run before `find` is available. Achievement tracking requires the **'progression'** API key permission.
 
 ---
+
+### Character Templates
+
+Template commands require an API key with `account`, `characters`, and `builds`. Quote character names that contain spaces. Use the tab number shown in the list to select a tab.
+
+```bash
+./gw2cli equipment list "Character Name"
+./gw2cli equipment show "Character Name" 1
+./gw2cli equipment show "Character Name" 1 --short
+./gw2cli build list "Character Name"
+./gw2cli build show "Character Name" 1
+./gw2cli template dump "Character Name" --format notion > templates.md
+```
+
+All five commands accept `--format markdown` (the default, suitable for Obsidian) or `--format notion` (Markdown for Notion import). They write the document to stdout. Equipment details default to full slot tables. Add `--short` to `equipment show` or `template dump` for stat, rune, skin, and weapon summaries. The dump pairs nonempty titles after trimming spaces and ignoring case. Duplicate titles are matched in tab order.
+
+Build links require complete selection data. The build-tab response omits the weapon and skill-variant selections needed for a complete modern link, and it can omit the inactive Revenant legend's utility order. The document reports which data prevented a code from being shown.
 
 ## Project Structure
 

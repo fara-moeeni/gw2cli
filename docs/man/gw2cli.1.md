@@ -124,6 +124,23 @@ Show account collection summaries and unlocked skins, dyes, minis, mounts, outfi
 ### legendary [TERM]
 Display all items currently in your Legendary Armory. Requires an API key and local item cache.
 
+### equipment list CHARACTER [--format FORMAT]
+List unlocked equipment tabs with their tab number, title, and active marker.
+
+### equipment show CHARACTER TAB [--short] [--format FORMAT]
+Show a tab's gear, trinkets, weapons, and relic. The default is full slot tables. Use **--short** for a summary of stats, runes, gear skins, and weapon sets.
+
+### build list CHARACTER [--format FORMAT]
+List unlocked build tabs with their tab number, title, active marker, and build code or its reason for being unavailable.
+
+### build show CHARACTER TAB [--format FORMAT]
+Show a build tab's title and build code or its reason for being unavailable. The API may omit selections needed for a complete code.
+
+### template dump CHARACTER [--short] [--format FORMAT]
+Export all build and equipment tabs. The overview pairs nonempty titles after trimming spaces and ignoring case. Duplicate titles are matched in tab order. Equipment details follow the overview. Use **--short** for summarized equipment.
+
+For these commands, **--format markdown** (the default) produces Markdown suitable for Obsidian. **--format notion** produces Markdown for Notion import. The document is written to stdout. These commands require the **account**, **characters**, and **builds** API key permissions.
+
 ## UNAUTHENTICATED COMMANDS
 The following commands work without `GW2_API_KEY`: `exchange`, `tp price`, `daily bosses`, `daily fractals`, `cache update`, `cache find`, and `achievements update-cache`.
 

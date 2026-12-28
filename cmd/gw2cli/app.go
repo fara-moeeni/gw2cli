@@ -15,6 +15,7 @@ const unauthenticatedCommands = "exchange, tp price, daily bosses, daily fractal
 
 type app struct {
 	apiKey  string
+	client  *gw2api.Client
 	service *inventory.Service
 }
 
@@ -32,6 +33,7 @@ func run(args []string, apiKey string) error {
 	client := gw2api.NewClient(apiKey)
 	a := &app{
 		apiKey:  apiKey,
+		client:  client,
 		service: inventory.NewService(client),
 	}
 	a.service.Verbose = hasArg(args, "-verbose")
@@ -50,6 +52,9 @@ func run(args []string, apiKey string) error {
 		"achievements": {usage: ui.PrintAchievementHelp, handle: runAchievements},
 		"exchange":     {usage: ui.PrintExchangeHelp, handle: runExchange},
 		"cache":        {usage: ui.PrintCacheHelp, handle: runCache},
+		"equipment":    templateCommand("equipment"),
+		"build":        templateCommand("build"),
+		"template":     templateCommand("template"),
 	}
 
 	switch args[0] {
