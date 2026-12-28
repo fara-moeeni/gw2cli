@@ -105,6 +105,7 @@ func TestMapToProgressComputesTiersAndAP(t *testing.T) {
 func TestEnsureCacheForceRefreshesWithoutDuplicates(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
 
 	cacheDir := filepath.Join(tmp, ".config", "gw2cli")
 	if err := os.MkdirAll(cacheDir, 0755); err != nil {
@@ -143,6 +144,7 @@ func TestEnsureCacheForceRefreshesWithoutDuplicates(t *testing.T) {
 func TestEnsureCacheResumesMissingEntries(t *testing.T) {
 	tmp := t.TempDir()
 	t.Setenv("HOME", tmp)
+	t.Setenv("USERPROFILE", tmp)
 
 	cacheDir := filepath.Join(tmp, ".config", "gw2cli")
 	if err := os.MkdirAll(cacheDir, 0755); err != nil {

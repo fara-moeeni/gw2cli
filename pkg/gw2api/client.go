@@ -122,51 +122,7 @@ func (c *Client) GetItems(ids []int) ([]Item, error) {
 }
 
 func (c *Client) GetItemsWithProgress(ids []int, progress func(int, int, []Item)) ([]Item, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	uniqueIDs := make(map[int]bool)
-	var list []string
-	for _, id := range ids {
-		if !uniqueIDs[id] {
-			uniqueIDs[id] = true
-			list = append(list, strconv.Itoa(id))
-		}
-	}
-
-	var allItems []Item
-	batchSize := 200
-
-	for i := 0; i < len(list); i += batchSize {
-		end := i + batchSize
-		if end > len(list) {
-			end = len(list)
-		}
-
-		batch := list[i:end]
-		var batchItems []Item
-
-		resp, err := c.rest.R().
-			SetQueryParam("ids", strings.Join(batch, ",")).
-			SetResult(&batchItems).
-			Get("/items")
-
-		if err != nil {
-			return allItems, err
-		}
-		if resp.IsError() {
-			return allItems, fmt.Errorf("API error fetching items: %s", resp.Status())
-		}
-		
-		allItems = append(allItems, batchItems...)
-		
-		if progress != nil {
-			progress(len(allItems), len(list), batchItems)
-		}
-	}
-
-	return allItems, nil
+	return resolveIDs(c, "/items", ids, progress, false)
 }
 
 func (c *Client) GetWallet() ([]WalletCurrency, error) {
@@ -495,40 +451,7 @@ func (c *Client) GetAccountFinishers() ([]int, error) {
 }
 
 func (c *Client) ResolveSkins(ids []int) ([]Skin, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	var allSkins []Skin
-	batchSize := 200
-
-	for i := 0; i < len(ids); i += batchSize {
-		end := i + batchSize
-		if end > len(ids) {
-			end = len(ids)
-		}
-
-		batch := ids[i:end]
-		var strIDs []string
-		for _, id := range batch {
-			strIDs = append(strIDs, strconv.Itoa(id))
-		}
-
-		var batchSkins []Skin
-		resp, err := c.rest.R().
-			SetQueryParam("ids", strings.Join(strIDs, ",")).
-			SetResult(&batchSkins).
-			Get("/skins")
-
-		if err != nil {
-			return allSkins, err
-		}
-		if resp.IsError() {
-			return allSkins, fmt.Errorf("API error: %s", resp.Status())
-		}
-		allSkins = append(allSkins, batchSkins...)
-	}
-	return allSkins, nil
+	return resolveIDs[Skin](c, "/skins", ids, nil, true)
 }
 
 func (c *Client) ResolveColors(ids []int) ([]NamedEntity, error) {
@@ -572,40 +495,7 @@ func (c *Client) getAccountIDs(path string) ([]int, error) {
 }
 
 func (c *Client) resolveEntities(path string, ids []int) ([]NamedEntity, error) {
-	if len(ids) == 0 {
-		return nil, nil
-	}
-
-	var allItems []NamedEntity
-	batchSize := 200
-
-	for i := 0; i < len(ids); i += batchSize {
-		end := i + batchSize
-		if end > len(ids) {
-			end = len(ids)
-		}
-
-		batch := ids[i:end]
-		var strIDs []string
-		for _, id := range batch {
-			strIDs = append(strIDs, strconv.Itoa(id))
-		}
-
-		var batchItems []NamedEntity
-		resp, err := c.rest.R().
-			SetQueryParam("ids", strings.Join(strIDs, ",")).
-			SetResult(&batchItems).
-			Get(path)
-
-		if err != nil {
-			return allItems, err
-		}
-		if resp.IsError() {
-			return allItems, fmt.Errorf("API error: %s", resp.Status())
-		}
-		allItems = append(allItems, batchItems...)
-	}
-	return allItems, nil
+	return resolveIDs[NamedEntity](c, path, ids, nil, path == "/colors")
 }
 
 func (c *Client) GetDailyAchievements() (*DailyAchievements, error) {

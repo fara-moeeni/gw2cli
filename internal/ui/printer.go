@@ -32,6 +32,9 @@ Commands:
   daily      Track daily resets and objectives
   weekly     Track weekly resets and raids
   achievements Track achievements and masteries
+  equipment  List and show character equipment tabs
+  build      List and show character build tabs
+  template   Export character build and equipment tabs
 
 Use "./gw2cli <command> -help" for more information on a command.
 `, version)

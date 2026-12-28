@@ -126,6 +126,7 @@ You need a Guild Wars 2 API Key with at least the following permissions:
 - `inventories`
 - `characters`
 - `wallet`
+- `builds` for `equipment`, `build`, and `template`
 
 Generate one at: [https://account.arena.net/applications](https://account.arena.net/applications)
 
@@ -282,6 +283,25 @@ Note: Convergences rotation is not available via the API — check [https://wiki
 Note: `achievements update-cache` must be run before `find` is available. Achievement tracking requires the **'progression'** API key permission.
 
 ---
+
+### Character Templates
+
+Template commands require an API key with `account`, `characters`, and `builds`. Quote character names that contain spaces. Use the tab number shown in the list to select a tab.
+
+```bash
+./gw2cli equipment list "Character Name"
+./gw2cli equipment show "Character Name" 1
+./gw2cli equipment show "Character Name" 1 --short
+./gw2cli build list "Character Name"
+./gw2cli build show "Character Name" 1
+./gw2cli template dump "Character Name" --format notion > templates.md
+```
+
+All five commands accept `--format markdown` (the default, suitable for Obsidian) or `--format notion` (Markdown for Notion import). They write the document to stdout. Equipment details default to full slot tables. Add `--short` to `equipment show` or `template dump` for stat, rune, skin, and weapon summaries. The dump pairs nonempty titles after trimming spaces and ignoring case. Duplicate titles are matched in tab order.
+
+On Windows, use PowerShell 7.4 or newer for `>` redirection so the file keeps the CLI's UTF-8 bytes.
+
+Build links use the legacy format, which carries traits, skills, and profession data and omits the weapon and skill-override arrays. If required data such as an inactive Revenant legend's utility order is missing, the document reports which fields prevented a code from being shown.
 
 ## Project Structure
 
