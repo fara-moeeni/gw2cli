@@ -13,11 +13,11 @@ gw2cli \- A command-line interface for the Guild Wars 2 API.
 The tool uses a local item cache to provide fast offline searching and to resolve item names to IDs.
 
 .SH GLOBAL OPTIONS
-\fB-verbose\fP
+\fB--verbose\fP
     Enable verbose output for debugging and detailed progress tracking.
 
 .PP
-\fB-help\fP
+\fB--help\fP
     Show the global help message and exit.
 
 .PP
@@ -33,11 +33,11 @@ Show account summary, including fractal level, WvW rank, AP, account age, and pl
 Search your entire account inventory (Bank, Shared Inventory, and all Characters) for items.
 
 .PP
-\fB-type\fP \fICATEGORY\fP
+\fB--type\fP \fICATEGORY\fP
     Filter search results by a strict item type (e.g., "Weapon", "Armor").
 
 .PP
-\fB-character\fP \fINAME\fP
+\fB--character\fP \fINAME\fP
     Filter search results to a specific character.
 
 .SS list [types|characters|account]
@@ -162,6 +162,26 @@ Export all build and equipment tabs. The overview pairs nonempty titles after tr
 
 .PP
 For these commands, \fB--format markdown\fP (the default) produces Markdown suitable for Obsidian. \fB--format notion\fP produces Markdown for Notion import. The document is written to stdout. These commands require the \fBaccount\fP, \fBcharacters\fP, and \fBbuilds\fP API key permissions.
+
+.SS completion SHELL
+Generate a completion script for bash, zsh, fish, or powershell.
+
+.SH SHELL COMPLETION
+Put gw2cli on PATH. Use the command for your shell in the current session or add it to your shell startup file.
+.TP
+Bash
+Run gw2cli completion bash > "$HOME/.gw2cli-completion.bash", then source "$HOME/.gw2cli-completion.bash".
+.TP
+Zsh
+Run autoload -Uz compinit and compinit, then source <(gw2cli completion zsh).
+.TP
+Fish
+gw2cli completion fish | source
+.TP
+PowerShell
+gw2cli completion powershell | Out-String | Invoke-Expression
+.PP
+With GW2_API_KEY set, completion can suggest character names and the selected character's tab numbers and titles. Suggestions are cached per key for 10 minutes under ~/.config/gw2cli/completion. API requests have a two-second deadline.
 
 .SH UNAUTHENTICATED COMMANDS
 The following commands work without \fBGW2_API_KEY\fP: \fBexchange\fP, \fBtp price\fP, \fBdaily bosses\fP, \fBdaily fractals\fP, \fBcache update\fP, \fBcache find\fP, and \fBachievements update-cache\fP.

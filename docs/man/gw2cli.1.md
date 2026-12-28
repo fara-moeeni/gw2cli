@@ -12,10 +12,10 @@ gw2cli - A command-line interface for the Guild Wars 2 API.
 The tool uses a local item cache to provide fast offline searching and to resolve item names to IDs.
 
 ## GLOBAL OPTIONS
-**-verbose**
+**--verbose**
     Enable verbose output for debugging and detailed progress tracking.
 
-**-help**
+**--help**
     Show the global help message and exit.
 
 **version**
@@ -29,10 +29,10 @@ Show account summary, including fractal level, WvW rank, AP, account age, and pl
 ### search [TERM] [FLAGS]
 Search your entire account inventory (Bank, Shared Inventory, and all Characters) for items.
 
-**-type** *CATEGORY*
+**--type** *CATEGORY*
     Filter search results by a strict item type (e.g., "Weapon", "Armor").
 
-**-character** *NAME*
+**--character** *NAME*
     Filter search results to a specific character.
 
 ### list [types|characters|account]
@@ -140,6 +140,20 @@ Show a build tab's title and build code or its reason for being unavailable. Exp
 Export all build and equipment tabs. The overview pairs nonempty titles after trimming spaces and ignoring case. Duplicate titles are matched in tab order. Equipment details follow the overview. Use **--short** for summarized equipment.
 
 For these commands, **--format markdown** (the default) produces Markdown suitable for Obsidian. **--format notion** produces Markdown for Notion import. The document is written to stdout. These commands require the **account**, **characters**, and **builds** API key permissions.
+
+### completion SHELL
+Generate a completion script for `bash`, `zsh`, `fish`, or `powershell`.
+
+## SHELL COMPLETION
+
+Put `gw2cli` on PATH. Use the command for your shell in the current session or add it to your shell startup file.
+
+- Bash: run `gw2cli completion bash > "$HOME/.gw2cli-completion.bash"`, then `source "$HOME/.gw2cli-completion.bash"`.
+- Zsh: run `autoload -Uz compinit` and `compinit`, then `source <(gw2cli completion zsh)`.
+- Fish: `gw2cli completion fish | source`.
+- PowerShell: `gw2cli completion powershell | Out-String | Invoke-Expression`.
+
+With `GW2_API_KEY` set, completion can suggest character names and the selected character's tab numbers and titles. Suggestions are cached per key for 10 minutes under `~/.config/gw2cli/completion`. API requests have a two-second deadline.
 
 ## UNAUTHENTICATED COMMANDS
 The following commands work without `GW2_API_KEY`: `exchange`, `tp price`, `daily bosses`, `daily fractals`, `cache update`, `cache find`, and `achievements update-cache`.

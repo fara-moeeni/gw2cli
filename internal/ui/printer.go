@@ -36,7 +36,7 @@ Commands:
   build      List and show character build tabs
   template   Export character build and equipment tabs
 
-Use "./gw2cli <command> -help" for more information on a command.
+Use "./gw2cli <command> --help" for more information on a command.
 `, version)
 }
 
@@ -405,9 +405,9 @@ Description:
   Search your entire account inventory for items.
 
 Flags:
-  -type <category>
+  --type <category>
         Filter by strict Item Type (e.g., 'Weapon', 'Armor').
-  -character <name>
+  --character <name>
         Search by Character Name or Location.`)
 }
 

@@ -1,7 +1,9 @@
 package gw2api
 
 import (
+	"context"
 	"fmt"
+	"net/http"
 	"strconv"
 	"strings"
 	"time"
@@ -17,8 +19,20 @@ type Client struct {
 }
 
 func NewClient(apiKey string) *Client {
-	r := resty.New().
-		SetBaseURL(BaseURL).
+	return newClient(apiKey, resty.New())
+}
+
+func NewClientWithHTTPClient(apiKey string, httpClient *http.Client) *Client {
+	return newClient(apiKey, resty.NewWithClient(httpClient))
+}
+
+// NewCompletionClient avoids retry delays and retry logs in the shell.
+func NewCompletionClient(apiKey string) *Client {
+	return &Client{apiKey: apiKey, rest: resty.New().SetBaseURL(BaseURL)}
+}
+
+func newClient(apiKey string, r *resty.Client) *Client {
+	r.SetBaseURL(BaseURL).
 		SetRetryCount(3).
 		SetRetryWaitTime(2 * time.Second).
 		SetRetryMaxWaitTime(10 * time.Second).
@@ -115,6 +129,12 @@ func (c *Client) GetCharacters() ([]Character, error) {
 		return nil, fmt.Errorf("API error: %s", resp.Status())
 	}
 	return characters, nil
+}
+
+func (c *Client) GetCharacterNames(ctx context.Context) ([]string, error) {
+	var names []string
+	err := c.templateRequest(ctx, "/characters", &names, false)
+	return names, err
 }
 
 func (c *Client) GetItems(ids []int) ([]Item, error) {

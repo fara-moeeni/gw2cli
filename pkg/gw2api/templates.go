@@ -2,6 +2,7 @@ package gw2api
 
 import (
 	"cmp"
+	"context"
 	"fmt"
 	"net/url"
 	"slices"
@@ -99,7 +100,7 @@ func (c *Client) CheckTemplatePermissions() error {
 	var info struct {
 		Permissions []string `json:"permissions"`
 	}
-	if err := c.templateRequest("/tokeninfo", &info, false); err != nil {
+	if err := c.templateRequest(context.Background(), "/tokeninfo", &info, false); err != nil {
 		return err
 	}
 	var missing []string
@@ -115,24 +116,32 @@ func (c *Client) CheckTemplatePermissions() error {
 }
 
 func (c *Client) GetEquipmentTabs(character string) ([]EquipmentTab, error) {
+	return c.GetEquipmentTabsContext(context.Background(), character)
+}
+
+func (c *Client) GetEquipmentTabsContext(ctx context.Context, character string) ([]EquipmentTab, error) {
 	var tabs []EquipmentTab
-	err := c.templateRequest("/characters/"+url.PathEscape(character)+"/equipmenttabs", &tabs, true)
+	err := c.templateRequest(ctx, "/characters/"+url.PathEscape(character)+"/equipmenttabs", &tabs, true)
 	slices.SortStableFunc(tabs, func(a, b EquipmentTab) int { return cmp.Compare(a.Tab, b.Tab) })
 	return tabs, err
 }
 
 func (c *Client) GetBuildTabs(character string) ([]BuildTab, error) {
+	return c.GetBuildTabsContext(context.Background(), character)
+}
+
+func (c *Client) GetBuildTabsContext(ctx context.Context, character string) ([]BuildTab, error) {
 	var tabs []BuildTab
-	err := c.templateRequest("/characters/"+url.PathEscape(character)+"/buildtabs", &tabs, true)
+	err := c.templateRequest(ctx, "/characters/"+url.PathEscape(character)+"/buildtabs", &tabs, true)
 	slices.SortStableFunc(tabs, func(a, b BuildTab) int { return cmp.Compare(a.Tab, b.Tab) })
 	return tabs, err
 }
 
-func (c *Client) templateRequest(path string, result any, allTabs bool) error {
+func (c *Client) templateRequest(ctx context.Context, path string, result any, allTabs bool) error {
 	var apiError struct {
 		Text string `json:"text"`
 	}
-	req := c.schemaRequest().SetAuthToken(c.apiKey).SetResult(result).SetError(&apiError)
+	req := c.schemaRequest().SetContext(ctx).SetAuthToken(c.apiKey).SetResult(result).SetError(&apiError)
 	if allTabs {
 		req.SetQueryParam("tabs", "all")
 	}

@@ -1,12 +1,40 @@
 package gw2api
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
+
+func TestCompletionCharacterNames(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/characters" || r.URL.RawQuery != "" ||
+			r.Header.Get("Authorization") != "Bearer fixture-token" {
+			t.Errorf("unexpected character-name request: %s", r.URL)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `["Éloïse d'Arc"]`)
+	}))
+	defer server.Close()
+
+	c := NewCompletionClient("fixture-token")
+	c.rest.SetBaseURL(server.URL)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	names, err := c.GetCharacterNames(ctx)
+	if err != nil || len(names) != 1 || names[0] != "Éloïse d'Arc" {
+		t.Fatalf("character names = %q, error = %v", names, err)
+	}
+	cancel()
+	if names, err := c.GetCharacterNames(ctx); len(names) != 0 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled request = %q, %v", names, err)
+	}
+}
 
 func TestCharacterTemplateRequests(t *testing.T) {
 	tests := []struct {
