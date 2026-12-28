@@ -83,13 +83,22 @@ type Profession struct {
 
 type Specialization struct {
 	ID          int    `json:"id"`
+	Name        string `json:"name"`
 	Profession  string `json:"profession"`
 	MajorTraits []int  `json:"major_traits"`
+}
+
+type Trait struct {
+	ID    int    `json:"id"`
+	Name  string `json:"name"`
+	Tier  int    `json:"tier"`
+	Order *int   `json:"order"`
 }
 
 type Legend struct {
 	ID   string `json:"id"`
 	Code int    `json:"code"`
+	Swap int    `json:"swap"`
 }
 
 func (c *Client) schemaRequest() *resty.Request {
@@ -169,6 +178,14 @@ func (c *Client) ResolvePets(ids []int) ([]NamedEntity, error) {
 
 func (c *Client) ResolveSpecializations(ids []int) ([]Specialization, error) {
 	return resolveIDs[Specialization](c, "/specializations", ids, nil, true)
+}
+
+func (c *Client) ResolveSkills(ids []int) ([]NamedEntity, error) {
+	return resolveIDs[NamedEntity](c, "/skills", ids, nil, true)
+}
+
+func (c *Client) ResolveTraits(ids []int) ([]Trait, error) {
+	return resolveIDs[Trait](c, "/traits", ids, nil, true)
 }
 
 func (c *Client) ResolveProfessions(ids []string) ([]Profession, error) {

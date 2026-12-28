@@ -294,6 +294,7 @@ Template commands require an API key with `account`, `characters`, and `builds`.
 ./gw2cli equipment show "Character Name" 1 --short
 ./gw2cli build list "Character Name"
 ./gw2cli build show "Character Name" 1
+./gw2cli build show "Character Name" 1 --details
 ./gw2cli template dump "Character Name" --format notion > templates.md
 ```
 
@@ -302,6 +303,8 @@ All five commands accept `--format markdown` (the default, suitable for Obsidian
 On Windows, use PowerShell 7.4 or newer for `>` redirection so the file keeps the CLI's UTF-8 bytes.
 
 Build links use the legacy format, which carries traits, skills, and profession data and omits the weapon and skill-override arrays. If required data such as an inactive Revenant legend's utility order is missing, the document reports which fields prevented a code from being shown.
+
+Add `--details` to `build show` to see land and aquatic skills, selected traits in Adept, Master, and Grandmaster order, and any Ranger pets or Revenant legends. Both output formats show these details even when the build code is unavailable.
 
 ### Shell Completion
 

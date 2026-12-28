@@ -17,9 +17,12 @@ func (a *app) templateCommands(kind, short string, actions ...subcommand) *cobra
 		cmd := &cobra.Command{Use: action.use, Short: action.short}
 		cmd.Flags().String("format", "markdown", "Document format (markdown or notion)")
 		supportsShort := kind == "template" || kind == "equipment" && action.name() == "show"
-		var shortOutput bool
+		var shortOutput, details bool
 		if supportsShort {
 			cmd.Flags().BoolVar(&shortOutput, "short", false, "Summarize equipment")
+		}
+		if kind == "build" && action.name() == "show" {
+			cmd.Flags().BoolVar(&details, "details", false, "Show skills, traits, and profession details")
 		}
 		cmd.RunE = func(cmd *cobra.Command, args []string) error {
 			format, err := cmd.Flags().GetString("format")
@@ -30,6 +33,7 @@ func (a *app) templateCommands(kind, short string, actions ...subcommand) *cobra
 			if err != nil {
 				return err
 			}
+			options.details = details
 			if err := a.requireAPIKey(); err != nil {
 				return err
 			}
@@ -52,6 +56,7 @@ type templateOptions struct {
 	character string
 	tab       int
 	short     bool
+	details   bool
 	renderer  templates.Renderer
 }
 
@@ -109,6 +114,9 @@ func characterTemplates(a *app, kind string, options templateOptions) (templates
 			tabs, err = selectTab(tabs, options.tab, func(t gw2api.BuildTab) int { return t.Tab })
 			if err != nil {
 				return templates.Document{}, err
+			}
+			if options.details {
+				return templates.ShowBuildDetails(a.client, tabs[0])
 			}
 		}
 		builds, err = templates.ResolveBuilds(a.client, tabs)

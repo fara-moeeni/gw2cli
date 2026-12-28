@@ -173,6 +173,9 @@ func TestCobraTemplateValidation(t *testing.T) {
 		{[]string{"build", "show", fixtureCharacter, "0"}, "positive tab number"},
 		{[]string{"equipment", "show", fixtureCharacter, "99"}, "tab 99 is unavailable"},
 		{[]string{"build", "list", fixtureCharacter, "--short"}, "unknown flag: --short"},
+		{[]string{"build", "list", fixtureCharacter, "--details"}, "unknown flag: --details"},
+		{[]string{"equipment", "show", fixtureCharacter, "1", "--details"}, "unknown flag: --details"},
+		{[]string{"template", "dump", fixtureCharacter, "--details"}, "unknown flag: --details"},
 		{[]string{"build", "list", fixtureCharacter, "--format", "json"}, "unknown format"},
 		{[]string{"template", "dump"}, "usage"},
 	} {
@@ -180,6 +183,31 @@ func TestCobraTemplateValidation(t *testing.T) {
 		if err == nil || !strings.Contains(err.Error(), test.want) {
 			t.Errorf("%q error = %v, want %q", test.args, err, test.want)
 		}
+	}
+}
+
+func TestCobraBuildShowDetails(t *testing.T) {
+	const code = "[&DQgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=]"
+	for _, tt := range []struct {
+		name string
+		args []string
+		link string
+	}{
+		{"markdown", nil, "`" + code + "`"},
+		{"notion", []string{"--format", "notion"}, "```\n" + code + "\n```"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			args := append([]string{"build", "show", fixtureCharacter, "1"}, tt.args...)
+			want := "# Build tab 1 — Fixture Tab\n\n" + tt.link + "\n"
+			got, err := runFixtureCommand(t, "fixture-token", args...)
+			if err != nil || got != want {
+				t.Fatalf("plain build show = %q, %v; want %q", got, err, want)
+			}
+			got, err = runFixtureCommand(t, "fixture-token", append(args, "--details")...)
+			if err != nil || !strings.HasPrefix(got, want+"\n## Skills\n") || !strings.Contains(got, "\n## Specializations\n") {
+				t.Fatalf("detailed build show = %q, %v", got, err)
+			}
+		})
 	}
 }
 
