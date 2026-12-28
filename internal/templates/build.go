@@ -38,77 +38,52 @@ type buildCatalogClient interface {
 	ResolvePets([]int) ([]gw2api.NamedEntity, error)
 }
 
-func ResolveBuilds(client buildCatalogClient, tabs []gw2api.BuildTab) ([]Build, error) {
-	var professions, legends []string
-	var specs, pets []int
-	selections := buildSelections{}
-	builds := make([]Build, len(tabs))
-	for i, tab := range tabs {
-		builds[i] = Build{
-			Tab:    tab.Tab,
-			Title:  tab.Build.Name,
-			Active: tab.Active,
-		}
-		build := tab.Build
-		if missing := selections.missingLegendFields(build); len(missing) > 0 {
-			builds[i].Reason = "missing selections (" + strings.Join(missing, ", ") + ")"
-			continue
-		}
-		if build.Profession == "" {
-			builds[i].Reason = "missing profession"
-			continue
-		}
-		professions = append(professions, build.Profession)
-		for _, spec := range build.Specializations {
-			specs = appendID(specs, spec.ID)
-		}
-		switch build.Profession {
-		case "Revenant":
-			for _, environment := range [][]string{build.Legends, build.AquaticLegends} {
-				for _, legend := range environment {
-					if legend != "" {
-						legends = append(legends, legend)
-					}
-				}
-			}
-		case "Ranger":
-			if build.Pets != nil {
-				for _, environment := range [][]int{build.Pets.Terrestrial, build.Pets.Aquatic} {
-					for _, pet := range environment {
-						pets = appendID(pets, pet)
-					}
-				}
-			}
-		}
-	}
+type buildIDs struct {
+	specs, pets []int
+	legends     []string
+}
 
-	if len(professions) == 0 {
-		return builds, nil
+func (ids *buildIDs) add(build gw2api.CharacterBuild) {
+	for _, spec := range build.Specializations {
+		ids.specs = appendID(ids.specs, spec.ID)
 	}
-	professionData, err := client.ResolveProfessions(professions)
-	if err != nil {
-		return nil, err
+	switch build.Profession {
+	case "Revenant":
+		for _, environment := range [][]string{build.Legends, build.AquaticLegends} {
+			for _, legend := range environment {
+				if legend != "" {
+					ids.legends = append(ids.legends, legend)
+				}
+			}
+		}
+	case "Ranger":
+		if build.Pets != nil {
+			for _, environment := range [][]int{build.Pets.Terrestrial, build.Pets.Aquatic} {
+				for _, pet := range environment {
+					ids.pets = appendID(ids.pets, pet)
+				}
+			}
+		}
 	}
-	specData, err := client.ResolveSpecializations(specs)
+}
+
+func resolveBuildCatalog(client buildCatalogClient, ids buildIDs) (buildCatalog, error) {
+	specData, err := client.ResolveSpecializations(ids.specs)
 	if err != nil {
-		return nil, err
+		return buildCatalog{}, err
 	}
-	legendData, err := client.ResolveLegends(legends)
+	legendData, err := client.ResolveLegends(ids.legends)
 	if err != nil {
-		return nil, err
+		return buildCatalog{}, err
 	}
-	petData, err := client.ResolvePets(pets)
+	petData, err := client.ResolvePets(ids.pets)
 	if err != nil {
-		return nil, err
+		return buildCatalog{}, err
 	}
 	catalog := buildCatalog{
-		professions: make(map[string]gw2api.Profession, len(professionData)),
-		specs:       make(map[int]gw2api.Specialization, len(specData)),
-		legends:     make(map[string]gw2api.Legend, len(legendData)),
-		pets:        namesByID(petData),
-	}
-	for _, profession := range professionData {
-		catalog.professions[profession.ID] = profession
+		specs:   make(map[int]gw2api.Specialization, len(specData)),
+		legends: make(map[string]gw2api.Legend, len(legendData)),
+		pets:    namesByID(petData),
 	}
 	for _, spec := range specData {
 		catalog.specs[spec.ID] = spec
@@ -116,18 +91,69 @@ func ResolveBuilds(client buildCatalogClient, tabs []gw2api.BuildTab) ([]Build, 
 	for _, legend := range legendData {
 		catalog.legends[legend.ID] = legend
 	}
+	return catalog, nil
+}
 
+func resolveBuildProfessions(client buildCatalogClient, ids []string) (map[string]gw2api.Profession, error) {
+	data, err := client.ResolveProfessions(ids)
+	if err != nil {
+		return nil, err
+	}
+	professions := make(map[string]gw2api.Profession, len(data))
+	for _, profession := range data {
+		professions[profession.ID] = profession
+	}
+	return professions, nil
+}
+
+func newBuild(tab gw2api.BuildTab) Build {
+	build := Build{Tab: tab.Tab, Title: tab.Build.Name, Active: tab.Active}
+	if missing := (buildSelections{}).missingLegendFields(tab.Build); len(missing) > 0 {
+		build.Reason = "missing selections (" + strings.Join(missing, ", ") + ")"
+	} else if tab.Build.Profession == "" {
+		build.Reason = "missing profession"
+	}
+	return build
+}
+
+func (b *Build) encodeCode(catalog buildCatalog, build gw2api.CharacterBuild) {
+	data, err := catalog.encodeCore(build, buildSelections{})
+	if err != nil {
+		b.Reason = err.Error()
+		return
+	}
+	// The legacy 0x0D format ends before the weapon and skill-override counts.
+	b.Code = formatBuildCode(data)
+}
+
+func ResolveBuilds(client buildCatalogClient, tabs []gw2api.BuildTab) ([]Build, error) {
+	var ids buildIDs
+	var professions []string
+	builds := make([]Build, len(tabs))
 	for i, tab := range tabs {
+		builds[i] = newBuild(tab)
 		if builds[i].Reason != "" {
 			continue
 		}
-		data, err := catalog.encodeCore(tab.Build, selections)
-		if err != nil {
-			builds[i].Reason = err.Error()
-			continue
+		professions = append(professions, tab.Build.Profession)
+		ids.add(tab.Build)
+	}
+	if len(professions) == 0 {
+		return builds, nil
+	}
+	professionData, err := resolveBuildProfessions(client, professions)
+	if err != nil {
+		return nil, err
+	}
+	catalog, err := resolveBuildCatalog(client, ids)
+	if err != nil {
+		return nil, err
+	}
+	catalog.professions = professionData
+	for i, tab := range tabs {
+		if builds[i].Reason == "" {
+			builds[i].encodeCode(catalog, tab.Build)
 		}
-		// The legacy 0x0D format ends before the weapon and skill-override counts.
-		builds[i].Code = formatBuildCode(data)
 	}
 	return builds, nil
 }
@@ -283,11 +309,20 @@ func (c buildCatalog) traitPositions(profession string, selected gw2api.Selected
 	return positions, nil
 }
 
-func orderedSkills(bar *gw2api.SkillBar) ([]int, error) {
+func orderedSkills(bar *gw2api.SkillBar) ([5]int, error) {
 	if bar == nil || len(bar.Utilities) != 3 {
-		return nil, fmt.Errorf("missing skill bar slots")
+		return [5]int{}, fmt.Errorf("missing skill bar slots")
 	}
-	return []int{bar.Heal, bar.Utilities[0], bar.Utilities[1], bar.Utilities[2], bar.Elite}, nil
+	return skillSlots(bar), nil
+}
+
+func skillSlots(bar *gw2api.SkillBar) [5]int {
+	var slots [5]int
+	if bar != nil {
+		slots[0], slots[4] = bar.Heal, bar.Elite
+		copy(slots[1:4], bar.Utilities)
+	}
+	return slots
 }
 
 func paletteID(profession gw2api.Profession, skill int) (uint16, error) {
