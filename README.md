@@ -303,6 +303,40 @@ On Windows, use PowerShell 7.4 or newer for `>` redirection so the file keeps th
 
 Build links use the legacy format, which carries traits, skills, and profession data and omits the weapon and skill-override arrays. If required data such as an inactive Revenant legend's utility order is missing, the document reports which fields prevented a code from being shown.
 
+### Shell Completion
+
+Put `gw2cli` on your PATH, then run the setup for your shell in the current session. Add the same commands to your shell's startup file to load completion automatically.
+
+**Bash**
+
+```bash
+source <(gw2cli completion bash)
+```
+
+**Zsh**
+
+```zsh
+autoload -Uz compinit
+compinit
+source <(gw2cli completion zsh)
+```
+
+**Fish**
+
+```fish
+gw2cli completion fish | source
+```
+
+**PowerShell**
+
+```powershell
+gw2cli completion powershell | Out-String | Invoke-Expression
+```
+
+Press Tab after `gw2cli build ` to see subcommands or after `gw2cli search --type ` to see item types. With `GW2_API_KEY` set, try `gw2cli search --character ` or `gw2cli build show `. After selecting a character, the `show` commands suggest tab numbers and titles from the corresponding build or equipment tabs.
+
+Character and tab suggestions are cached per API key for 10 minutes under `~/.config/gw2cli/completion`. The cache uses a hash of the key and contains character names and tab titles. On a cache miss the API request has a two-second deadline. Static suggestions work without an API key.
+
 ## Project Structure
 
 The project follows a modular Go structure:

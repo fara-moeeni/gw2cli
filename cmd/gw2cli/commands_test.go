@@ -308,7 +308,7 @@ func runFixtureCommand(t *testing.T, apiKey string, args ...string) (string, err
 	defer func() { os.Stdout = stdout }()
 
 	client := gw2api.NewClientWithHTTPClient(apiKey, &http.Client{Transport: commandFixtureTransport{t}})
-	root := newRootCommand(&app{apiKey: apiKey, client: client, service: inventory.NewService(client)})
+	root := newRootCommand(&app{apiKey: apiKey, client: client, service: inventory.NewService(client)}, completionProvider{})
 	root.SetOut(output)
 	root.SetArgs(normalizeLegacyFlags(args))
 	runErr := root.Execute()

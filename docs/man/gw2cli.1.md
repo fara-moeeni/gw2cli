@@ -141,6 +141,20 @@ Export all build and equipment tabs. The overview pairs nonempty titles after tr
 
 For these commands, **--format markdown** (the default) produces Markdown suitable for Obsidian. **--format notion** produces Markdown for Notion import. The document is written to stdout. These commands require the **account**, **characters**, and **builds** API key permissions.
 
+### completion SHELL
+Generate a completion script for `bash`, `zsh`, `fish`, or `powershell`.
+
+## SHELL COMPLETION
+
+Put `gw2cli` on PATH. Use the command for your shell in the current session or add it to your shell startup file.
+
+- Bash: `source <(gw2cli completion bash)`
+- Zsh: run `autoload -Uz compinit` and `compinit`, then `source <(gw2cli completion zsh)`.
+- Fish: `gw2cli completion fish | source`.
+- PowerShell: `gw2cli completion powershell | Out-String | Invoke-Expression`.
+
+With `GW2_API_KEY` set, completion can suggest character names and the selected character's tab numbers and titles. Suggestions are cached per key for 10 minutes under `~/.config/gw2cli/completion`. API requests have a two-second deadline.
+
 ## UNAUTHENTICATED COMMANDS
 The following commands work without `GW2_API_KEY`: `exchange`, `tp price`, `daily bosses`, `daily fractals`, `cache update`, `cache find`, and `achievements update-cache`.
 

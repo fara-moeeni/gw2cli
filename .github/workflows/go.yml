@@ -29,3 +29,86 @@ jobs:
 
     - name: Test
       run: go test -v ./...
+
+  shell-completion:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      - name: Build and add gw2cli to PATH
+        shell: pwsh
+        run: |
+          $bin = Join-Path $env:RUNNER_TEMP 'gw2cli-bin'
+          New-Item -ItemType Directory -Path $bin | Out-Null
+          $exe = if ($IsWindows) { 'gw2cli.exe' } else { 'gw2cli' }
+          go build -o (Join-Path $bin $exe) ./cmd/gw2cli
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Add-Content -LiteralPath $env:GITHUB_PATH -Value $bin
+
+      - name: Install zsh and fish on Linux
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y zsh fish
+
+      - name: Install fish on macOS
+        if: runner.os == 'macOS'
+        run: brew install fish
+
+      - name: Load Bash completion and request a command match
+        shell: bash
+        run: |
+          source <(gw2cli completion bash)
+          complete -p gw2cli
+          COMP_WORDS=(gw2cli bu)
+          COMP_CWORD=1
+          COMP_LINE='gw2cli bu'
+          COMP_POINT=${#COMP_LINE}
+          COMP_TYPE=9
+          # compopt needs an interactive completion context, so assert the candidates directly.
+          __start_gw2cli 2>/dev/null || :
+          [[ ${COMPREPLY[0]} == build* ]]
+          COMP_WORDS=(gw2cli search --type = Wea)
+          COMP_CWORD=4
+          COMP_LINE='gw2cli search --type=Wea'
+          COMP_POINT=${#COMP_LINE}
+          __start_gw2cli 2>/dev/null || :
+          [[ ${COMPREPLY[0]} == Weapon* ]]
+
+      - name: Load and register zsh completion
+        if: runner.os != 'Windows'
+        shell: zsh {0}
+        run: |
+          set -e
+          autoload -Uz compinit
+          compinit -i -D
+          source <(gw2cli completion zsh)
+          [[ ${_comps[gw2cli]} == _gw2cli ]]
+          (( $+functions[_gw2cli] ))
+
+      - name: Load fish completion and request a command match
+        if: runner.os != 'Windows'
+        shell: fish {0}
+        run: |
+          gw2cli completion fish | source
+          or exit 1
+          complete -C 'gw2cli bu' | string match -q 'build*'
+
+      - name: Load PowerShell completion and request a command match
+        shell: pwsh
+        run: |
+          Import-Module PSReadLine
+          $script = gw2cli completion powershell | Out-String
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Invoke-Expression $script
+          $line = 'gw2cli bu'
+          $match = (TabExpansion2 $line $line.Length).CompletionMatches |
+            Where-Object ListItemText -eq 'build'
+          if (-not $match) { throw 'Expected build as a completion' }

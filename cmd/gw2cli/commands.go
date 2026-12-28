@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"io"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -13,12 +14,18 @@ import (
 func run(args []string, apiKey string) error {
 	client := gw2api.NewClient(apiKey)
 	a := &app{apiKey: apiKey, client: client, service: inventory.NewService(client)}
-	root := newRootCommand(a)
-	root.SetArgs(normalizeLegacyFlags(args))
+	root := newRootCommand(a, newCompletionProvider(apiKey))
+	if len(args) > 0 && (args[0] == cobra.ShellCompRequestCmd || args[0] == cobra.ShellCompNoDescRequestCmd) {
+		root.SetErr(io.Discard)
+		// The last argument is the unfinished word, so preserve it as typed.
+		root.SetArgs(append(normalizeLegacyFlags(args[:len(args)-1]), args[len(args)-1]))
+	} else {
+		root.SetArgs(normalizeLegacyFlags(args))
+	}
 	return root.Execute()
 }
 
-func newRootCommand(a *app) *cobra.Command {
+func newRootCommand(a *app, completer completionProvider) *cobra.Command {
 	root := &cobra.Command{
 		Use:           "gw2cli",
 		Short:         "Query Guild Wars 2 account and game data",
@@ -29,7 +36,6 @@ func newRootCommand(a *app) *cobra.Command {
 		RunE:          func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
 	root.SetVersionTemplate("GW2CLI version {{.Version}}\n")
-	root.CompletionOptions.DisableDefaultCmd = true
 	root.Flags().Bool("version", false, "Show the GW2CLI version")
 	root.PersistentFlags().Bool("help", false, "Show help")
 	root.PersistentFlags().BoolVar(&a.service.Verbose, "verbose", false, "Show diagnostic and progress details")
@@ -120,6 +126,7 @@ func newRootCommand(a *app) *cobra.Command {
 			subcommand{"dump <character>", "Export build and equipment tabs"},
 		),
 	)
+	registerCompletions(root, completer)
 	return root
 }
 
